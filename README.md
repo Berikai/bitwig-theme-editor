@@ -40,7 +40,7 @@ You can also manage themes manually after patching Bitwig Studio:
 
    See [Config directory](#config-directory) for the full resolution order, migration rules and overrides.
 3. Create or edit `theme.bte` in the same directory (or in `.bitwig-theme-editor/theme.bte` if **Global Theme** is enabled)
-4. Add or modify `Color Name: #hex` lines and save
+4. Add or modify `Color Name: #hex` lines and save (see [COLORS.md](COLORS.md) for BTE-added color keys and version history)
 5. Click the **Dashboard Button** or resize the Bitwig Studio window to apply changes
 
 ### External Helper Tools
