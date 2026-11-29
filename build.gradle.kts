@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "dev.berikai.BitwigTheme"
-version = "2.4.0"
+version = "2.5.0"
 
 repositories {
     mavenCentral()
@@ -27,6 +27,15 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    if (JavaVersion.current().isJava9Compatible) {
+        options.release.set(8)
+    } else {
+        sourceCompatibility = "1.8"
+        targetCompatibility = "1.8"
+    }
 }
 
 tasks {
