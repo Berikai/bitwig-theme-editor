@@ -36,6 +36,9 @@ public class JarNode {
     // All modified class nodes, mapped by their names
     private final static HashMap<String, ClassNode> modifiedNodes = new HashMap<>();
 
+    // Compiled helper classes to inject into the exported jar, mapped by internal class name
+    private final static HashMap<String, byte[]> injectedClasses = new HashMap<>();
+
     // Class names that should be computed with COMPUTE_MAXS instead of COMPUTE_FRAMES
     // This is needed for some classes that have unresolved stack map frames by ASM, which causes issues with COMPUTE_FRAMES
     // It's usually a problem with obfuscated classes that have complex control flow
@@ -56,7 +59,7 @@ public class JarNode {
 
     // Utility method to read all bytes from an InputStream
     // Java 9+ has InputStream.readAllBytes(), but we want to support Java 8
-    private static byte[] readAllBytesFromInputStream(InputStream inputStream) throws IOException {
+    public static byte[] readAllBytesFromInputStream(InputStream inputStream) throws IOException {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         byte[] data = new byte[1024];
         int bytesRead;
@@ -132,11 +135,25 @@ public class JarNode {
                 }
             }
 
-            System.out.println(" -> Verified bytecode integrity for " + serializedClasses.size() + " modified classes.");
+            // Also verify and include any injected helper classes
+            for (Map.Entry<String, byte[]> injected : injectedClasses.entrySet()) {
+                byte[] classBytes = injected.getValue();
+                try {
+                    ClassReader cr = new ClassReader(classBytes);
+                    ClassNode verifyNode = new ClassNode();
+                    CheckClassAdapter cca = new CheckClassAdapter(verifyNode, false);
+                    cr.accept(cca, 0);
+                } catch (Exception ve) {
+                    throw new IllegalStateException("Bytecode verification failed for injected class: " + injected.getKey() + ". Export aborted to prevent corrupting JAR.", ve);
+                }
+                serializedClasses.put(injected.getKey(), classBytes);
+            }
+
+            System.out.println(" -> Verified bytecode integrity for " + serializedClasses.size() + " modified/injected classes.");
 
             // 2. Write to temporary JAR file
             try (ZipOutputStream outputStream = new ZipOutputStream(new FileOutputStream(tmpPath))) {
-                // Write modified classes
+                // Write modified and injected classes
                 for (Map.Entry<String, byte[]> entry : serializedClasses.entrySet()) {
                     outputStream.putNextEntry(new ZipEntry(entry.getKey() + ".class"));
                     outputStream.write(entry.getValue());
@@ -144,11 +161,12 @@ public class JarNode {
                 }
 
                 // Write all unmodified files from original JAR
-                outer: for (Map.Entry<String, byte[]> entry : files.entrySet()) {
-                    for (String className : modifiedNodes.keySet()) {
-                        if (entry.getKey().equals(className + ".class")) continue outer;
+                for (Map.Entry<String, byte[]> entry : files.entrySet()) {
+                    String key = entry.getKey();
+                    if (key.endsWith(".class") && serializedClasses.containsKey(key.substring(0, key.length() - 6))) {
+                        continue;
                     }
-                    outputStream.putNextEntry(new ZipEntry(entry.getKey()));
+                    outputStream.putNextEntry(new ZipEntry(key));
                     outputStream.write(entry.getValue());
                     outputStream.closeEntry();
                 }
@@ -200,6 +218,10 @@ public class JarNode {
 
     public static HashMap<String, ClassNode> getModifiedNodes() {
         return modifiedNodes;
+    }
+
+    public static HashMap<String, byte[]> getInjectedClasses() {
+        return injectedClasses;
     }
 
     public static ArrayList<String> getComputeMaxNodes() {

@@ -193,6 +193,7 @@ public class Main {
         PatchClass.mappings.clear();
         JarNode.getModifiedNodes().clear();
         JarNode.getComputeMaxNodes().clear();
+        JarNode.getInjectedClasses().clear();
 
         BitwigClass bwClass = new BitwigClass(jar.getNodes());
         if (!bwClass.isBitwigJAR()) {
@@ -249,10 +250,14 @@ public class Main {
                 System.out.println(" -> Note: An older patch was detected. To enable Note FX chain coloring, Piano Roll, and Knob overrides, please restore original jar from " + bitwig_path + ".bak (or reinstall) and re-patch.");
             }
 
-            // If already patched, try to migrate from 2.1.0 version for changing bte path
-            if(((BridgePatchClass) bridgeClass).migrateFromPreviousVersions()) {
+            // If already patched, try to migrate from previous versions (bte paths and legacy FD leak)
+            boolean hasThemeCache = jar.getFiles().containsKey(ColorPatchClass.THEME_CACHE_INTERNAL + ".class");
+            boolean migratedBridge = ((BridgePatchClass) bridgeClass).migrateFromPreviousVersions();
+            boolean migratedColor = !hasThemeCache && ((ColorPatchClass) colorClass).migrateFromPreviousVersions();
+            if (migratedBridge || migratedColor) {
                 try {
-                    jar.export(bitwig_path);
+                    boolean createBackup = !new File(bitwig_path + ".bak").exists();
+                    jar.export(bitwig_path, createBackup);
                 } catch (IOException e) {
                     System.out.println("ERROR: Failed to migrate jar. Couldn't write to JAR file.");
                     System.out.println();

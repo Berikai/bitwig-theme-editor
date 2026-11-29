@@ -841,13 +841,13 @@ public class BridgePatchClass extends PatchClass {
         il.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "java/io/IOException", "printStackTrace", "()V"));
         il.add(labelNode_AW);
 
-        // Finally, we need to add all the try/catch blocks to methodNode's tryCatchBlocks list
-        methodNode.tryCatchBlocks.add(new TryCatchBlockNode(tryStart_A, tryEnd_A, tryHandler_A, "java/io/IOException"));
-        methodNode.tryCatchBlocks.add(new TryCatchBlockNode(tryStart_B, tryEnd_B, tryHandler_B, "java/lang/Throwable"));
+        // Register inner Throwable close handlers before outer IOException handlers
         methodNode.tryCatchBlocks.add(new TryCatchBlockNode(tryStart_C, tryEnd_C, tryHandler_C, "java/lang/Throwable"));
-        methodNode.tryCatchBlocks.add(new TryCatchBlockNode(tryStart_D, tryEnd_D, tryHandler_D, "java/io/IOException"));
-        methodNode.tryCatchBlocks.add(new TryCatchBlockNode(tryStart_E, tryEnd_E, tryHandler_E, "java/lang/Throwable"));
+        methodNode.tryCatchBlocks.add(new TryCatchBlockNode(tryStart_B, tryEnd_B, tryHandler_B, "java/lang/Throwable"));
+        methodNode.tryCatchBlocks.add(new TryCatchBlockNode(tryStart_A, tryEnd_A, tryHandler_A, "java/io/IOException"));
         methodNode.tryCatchBlocks.add(new TryCatchBlockNode(tryStart_F, tryEnd_F, tryHandler_F, "java/lang/Throwable"));
+        methodNode.tryCatchBlocks.add(new TryCatchBlockNode(tryStart_E, tryEnd_E, tryHandler_E, "java/lang/Throwable"));
+        methodNode.tryCatchBlocks.add(new TryCatchBlockNode(tryStart_D, tryEnd_D, tryHandler_D, "java/io/IOException"));
 
         // Here is the written Java code as a whole, of written bytecode, as a reference:
         /*
