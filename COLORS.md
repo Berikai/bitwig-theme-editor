@@ -11,6 +11,33 @@ Exported `theme.bte` files organize both into clear sections (`BTE Extended Colo
 
 ## BTE Color Changelog
 
+### 2.5.0
+
+Added 10 extended color keys across 2 feature groups, plus Bitwig 6.x Arranger grid fixes:
+
+#### Dynamics Visualizer
+| Key | Default | Description |
+| --- | --- | --- |
+| `Dynamics Grid Line` | `#bbbbbb` | Dynamics history visualizer grid lines |
+| `Dynamics Center Line` | `#b0ffad77` | Dynamics history visualizer center reference line |
+| `Dynamics Input Line` | `#ff832a` | Dynamics history visualizer input waveform trace |
+| `Dynamics Meter Line` | `#25c9ff` | Dynamics history visualizer gain-reduction / LED meter trace line |
+
+#### Tuner (Bitwig 6.1+)
+| Key | Default | Description |
+| --- | --- | --- |
+| `Tuner Background` | `#1c1c1c` | Tuner top display shader background (history background is native C++ Skia) |
+| `Tuner Tick (Dim)` | `#404247` | Inactive tick marks and LEDs on Tuner display |
+| `Tuner Tick (Bright)` | `#8c8f94` | Center reference tick highlight on Tuner display |
+| `Tuner In Tune` | `#26d973` | In-tune indicator color for Tuner meter and history |
+| `Tuner Close` | `#f2bf33` | Near-pitch indicator color for Tuner meter and history |
+| `Tuner Far` | `#f24d40` | Off-pitch indicator color for Tuner meter and history |
+
+#### Fixes & Enhancements (2.5.0)
+- `Timeline Primary Grid` / `Timeline Secondary Grid`: Fixed Arranger timeline vertical grid line overrides on Bitwig Studio 6.0+.
+
+---
+
 ### 2.4.0
 
 Added 35 extended color keys across 7 feature groups, plus themeability fixes mapped to existing keys:
