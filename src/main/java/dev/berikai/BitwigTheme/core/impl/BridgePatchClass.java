@@ -1011,6 +1011,9 @@ public class BridgePatchClass extends PatchClass {
             hook.add(new FieldInsnNode(Opcodes.GETFIELD, classNode.name, "targetColor", "L" + colorClassName + ";"));
             hook.add(new FieldInsnNode(Opcodes.GETFIELD, colorClassName, colorIntField, "I"));
             hook.add(new FieldInsnNode(Opcodes.PUTFIELD, colorClassName, colorIntField, "I"));
+            hook.add(new InsnNode(Opcodes.DUP));
+            hook.add(new InsnNode(Opcodes.ICONST_1));
+            hook.add(new FieldInsnNode(Opcodes.PUTFIELD, colorClassName, "isCustomized", "Z"));
             hook.add(new InsnNode(Opcodes.ARETURN));
         } else {
             String redField = PatchClass.mappings.get("ColorClass.redValue");
@@ -1032,6 +1035,9 @@ public class BridgePatchClass extends PatchClass {
             hook.add(new FieldInsnNode(Opcodes.GETFIELD, classNode.name, "targetColor", "L" + colorClassName + ";"));
             hook.add(new FieldInsnNode(Opcodes.GETFIELD, colorClassName, alphaField, "F"));
             hook.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, colorClassName, "<init>", "(FFFF)V", false));
+            hook.add(new InsnNode(Opcodes.DUP));
+            hook.add(new InsnNode(Opcodes.ICONST_1));
+            hook.add(new FieldInsnNode(Opcodes.PUTFIELD, colorClassName, "isCustomized", "Z"));
             hook.add(new InsnNode(Opcodes.ARETURN));
         }
 

@@ -112,6 +112,8 @@ class ThemeFormatterTest {
                 new ThemeFormatter.Entry("EQ Band 1", "#6a0f0f", ""),
                 new ThemeFormatter.Entry("Sampler White Key (Active)", "#b3b3b3", ""),
                 new ThemeFormatter.Entry("Dynamics Background", "#333333", ""),
+                new ThemeFormatter.Entry("Dynamics Meter Line", "#25c9ff", ""),
+                new ThemeFormatter.Entry("Tuner Background", "#1c1c1c", ""),
                 new ThemeFormatter.Entry("Deactivated Overlay", "#26262680", ""),
                 new ThemeFormatter.Entry("Timeline Primary Grid", "#000000", ""),
                 new ThemeFormatter.Entry("Grey 5", "#494949", "")

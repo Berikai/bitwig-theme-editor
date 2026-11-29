@@ -5,7 +5,9 @@ import dev.berikai.BitwigTheme.core.PatchClass;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 
 public class TimelinePatchClass extends PatchClass {
     // In Bitwig Studio 6.0+, the Arranger TimelineTheme replaced dedicated timeline keys
@@ -43,6 +45,10 @@ public class TimelinePatchClass extends PatchClass {
     private String qflAlphaOwner;
     private String qflAlphaDesc;
 
+    // GlG / Meg -> Arranger timeline grid line painters: (F)L<ColorClass>;
+    private final List<ClassNode> gridPainterClasses = new ArrayList<>();
+    private final List<MethodNode> gridPainterMethods = new ArrayList<>();
+
     public TimelinePatchClass(HashMap<String, ClassNode> classNodes) {
         super(classNodes, "TimelineClass");
 
@@ -59,6 +65,7 @@ public class TimelinePatchClass extends PatchClass {
 
         findTimelineBgHelper(classNodes);
         findTimelineGridClass(classNodes);
+        findTimelineGridPainters(classNodes);
 
         this.classNode = timelineThemeClassNode;
         JarNode.getModifiedNodes().put(paletteClassNode.name, paletteClassNode);
@@ -69,12 +76,18 @@ public class TimelinePatchClass extends PatchClass {
         if (timelineGridClass != null && timelineGrid5ArgMethod != null) {
             JarNode.getModifiedNodes().put(timelineGridClass.name, timelineGridClass);
         }
+        for (ClassNode cn : gridPainterClasses) {
+            JarNode.getModifiedNodes().put(cn.name, cn);
+        }
         System.out.println(" -> Found Bitwig 6+ TimelineTheme (" + timelineThemeClassNode.name + ") and ColorPalette (" + paletteClassNode.name + ").");
         if (timelineBgHelperClass != null) {
             System.out.println(" -> Found Timeline background helper (" + timelineBgHelperClass.name + "." + timelineBgHelperMethod.name + ").");
         }
         if (timelineGridClass != null) {
             System.out.println(" -> Found Timeline grid color provider (" + timelineGridClass.name + ").");
+        }
+        if (!gridPainterMethods.isEmpty()) {
+            System.out.println(" -> Found " + gridPainterMethods.size() + " Arranger timeline grid painter methods.");
         }
     }
 
@@ -285,6 +298,95 @@ public class TimelinePatchClass extends PatchClass {
         }
     }
 
+    private void findTimelineGridPainters(HashMap<String, ClassNode> classNodes) {
+        if (widgetClassName == null || lookupColorDesc == null) return;
+        String colorRetDesc = lookupColorDesc.substring(lookupColorDesc.indexOf(')') + 1); // e.g. LQFL; or LTmL;
+        String colorInternal = colorRetDesc.substring(1, colorRetDesc.length() - 1);
+        String helperDesc = "(ZZ)" + colorRetDesc;
+        String painterDesc = "(F)" + colorRetDesc;
+
+        // 1. Locate central static grid-color helper (contains 50.0f, 0.33f, 100.0f) in timeline package
+        String gridHelperOwner = null;
+        String gridHelperName = null;
+        for (ClassNode cn : classNodes.values()) {
+            if (!cn.name.startsWith("com/bitwig/flt/widget/core/timeline/")) continue;
+            for (MethodNode mn : cn.methods) {
+                if ((mn.access & Opcodes.ACC_STATIC) == 0) continue;
+                if (!mn.desc.equals(helperDesc)) continue;
+
+                boolean has50f = false;
+                boolean has033f = false;
+                boolean has100f = false;
+                for (int i = 0; i < mn.instructions.size(); i++) {
+                    AbstractInsnNode insn = mn.instructions.get(i);
+                    if (insn.getOpcode() == Opcodes.LDC && insn instanceof LdcInsnNode) {
+                        Object cst = ((LdcInsnNode) insn).cst;
+                        if (Float.valueOf(50.0f).equals(cst)) has50f = true;
+                        else if (Float.valueOf(0.33f).equals(cst)) has033f = true;
+                        else if (Float.valueOf(100.0f).equals(cst)) has100f = true;
+                    }
+                }
+
+                if (has50f && has033f && has100f) {
+                    gridHelperOwner = cn.name;
+                    gridHelperName = mn.name;
+                    break;
+                }
+            }
+            if (gridHelperOwner != null) break;
+        }
+
+        if (gridHelperOwner == null) return;
+
+        // 2. Collect all non-static (F)L<ColorClass>; methods in timeline package invoking that helper
+        for (ClassNode cn : classNodes.values()) {
+            if (!cn.name.startsWith("com/bitwig/flt/widget/core/timeline/")) continue;
+            for (MethodNode mn : cn.methods) {
+                if ((mn.access & Opcodes.ACC_STATIC) != 0) continue;
+                if (!mn.desc.equals(painterDesc)) continue;
+
+                boolean invokesHelper = false;
+                for (int i = 0; i < mn.instructions.size(); i++) {
+                    AbstractInsnNode insn = mn.instructions.get(i);
+                    if (insn.getOpcode() == Opcodes.INVOKESTATIC && insn instanceof MethodInsnNode) {
+                        MethodInsnNode m = (MethodInsnNode) insn;
+                        if (m.name.equals(gridHelperName) && m.desc.equals(helperDesc)
+                                && isSameOrSubclass(classNodes, m.owner, gridHelperOwner)) {
+                            invokesHelper = true;
+                        }
+                    } else if (this.qflAlphaMethod == null && insn.getOpcode() == Opcodes.INVOKEVIRTUAL && insn instanceof MethodInsnNode) {
+                        MethodInsnNode m = (MethodInsnNode) insn;
+                        if (m.owner.equals(colorInternal) && m.desc.equals(painterDesc)) {
+                            this.qflAlphaOwner = m.owner;
+                            this.qflAlphaMethod = m.name;
+                            this.qflAlphaDesc = m.desc;
+                        }
+                    }
+                }
+
+                if (invokesHelper) {
+                    gridPainterClasses.add(cn);
+                    gridPainterMethods.add(mn);
+                }
+            }
+        }
+    }
+
+    private static boolean isSameOrSubclass(HashMap<String, ClassNode> classNodes, String subName, String superName) {
+        String cur = subName;
+        while (cur != null) {
+            if (cur.equals(superName)) {
+                return true;
+            }
+            ClassNode curNode = classNodes.get(cur);
+            if (curNode == null) {
+                return false;
+            }
+            cur = curNode.superName;
+        }
+        return false;
+    }
+
     @Override
     protected void findMethodNode() {
         // Handled in constructor
@@ -475,6 +577,65 @@ public class TimelinePatchClass extends PatchClass {
 
                 timelineGrid4ArgMethod.instructions.insert(g4Hook);
             }
+        }
+
+        // 5. Hook Arranger timeline grid painters (GlG/Meg (F)L<ColorClass>;) so Timeline Primary/Secondary Grid override dark/light grid prefs
+        if (!gridPainterMethods.isEmpty() && widgetClassName != null && lookupColorMethod != null
+                && colorClassName != null && colorIntField != null) {
+            for (MethodNode mn : gridPainterMethods) {
+                InsnList gpHook = new InsnList();
+                LabelNode checkSecondary = new LabelNode();
+                LabelNode fallthrough = new LabelNode();
+
+                // Primary grid if alpha >= 0.75f, otherwise Secondary grid
+                gpHook.add(new VarInsnNode(Opcodes.FLOAD, 1));
+                gpHook.add(new LdcInsnNode(0.75f));
+                gpHook.add(new InsnNode(Opcodes.FCMPL));
+                gpHook.add(new JumpInsnNode(Opcodes.IFLT, checkSecondary));
+
+                // Primary grid
+                gpHook.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                gpHook.add(new LdcInsnNode("Timeline Primary Grid"));
+                gpHook.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, widgetClassName, lookupColorMethod, lookupColorDesc, false));
+                gpHook.add(new InsnNode(Opcodes.DUP));
+                gpHook.add(new FieldInsnNode(Opcodes.GETFIELD, colorClassName, "isCustomized", "Z"));
+                gpHook.add(new JumpInsnNode(Opcodes.IFEQ, fallthrough));
+                gpHook.add(new InsnNode(Opcodes.DUP));
+                gpHook.add(new FieldInsnNode(Opcodes.GETFIELD, colorClassName, colorIntField, "I"));
+                gpHook.add(new LdcInsnNode(0xff000000));
+                gpHook.add(new JumpInsnNode(Opcodes.IF_ICMPEQ, fallthrough));
+                gpHook.add(new InsnNode(Opcodes.ARETURN));
+
+                // Secondary grid
+                gpHook.add(checkSecondary);
+                gpHook.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                gpHook.add(new LdcInsnNode("Timeline Secondary Grid"));
+                gpHook.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, widgetClassName, lookupColorMethod, lookupColorDesc, false));
+                gpHook.add(new InsnNode(Opcodes.DUP));
+                gpHook.add(new FieldInsnNode(Opcodes.GETFIELD, colorClassName, "isCustomized", "Z"));
+                gpHook.add(new JumpInsnNode(Opcodes.IFEQ, fallthrough));
+                gpHook.add(new InsnNode(Opcodes.DUP));
+                gpHook.add(new FieldInsnNode(Opcodes.GETFIELD, colorClassName, colorIntField, "I"));
+                gpHook.add(new LdcInsnNode(0x50000000));
+                gpHook.add(new JumpInsnNode(Opcodes.IF_ICMPEQ, fallthrough));
+                if (qflAlphaMethod != null) {
+                    LabelNode returnSecondary = new LabelNode();
+                    gpHook.add(new VarInsnNode(Opcodes.FLOAD, 1));
+                    gpHook.add(new LdcInsnNode(0.35f));
+                    gpHook.add(new InsnNode(Opcodes.FCMPL));
+                    gpHook.add(new JumpInsnNode(Opcodes.IFGE, returnSecondary));
+                    gpHook.add(new LdcInsnNode(0.5f));
+                    gpHook.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, qflAlphaOwner, qflAlphaMethod, qflAlphaDesc, false));
+                    gpHook.add(returnSecondary);
+                }
+                gpHook.add(new InsnNode(Opcodes.ARETURN));
+
+                gpHook.add(fallthrough);
+                gpHook.add(new InsnNode(Opcodes.POP));
+
+                mn.instructions.insert(gpHook);
+            }
+            System.out.println(" -> Successfully hooked " + gridPainterMethods.size() + " Arranger timeline grid painter methods.");
         }
 
         System.out.println(" -> Successfully decoupled " + rewiredCount + " Bitwig 6+ Timeline theme slots.");

@@ -97,8 +97,21 @@ public final class ThemeFormatter {
                     "Sampler Octave Text"
             ),
             new Section(
-                    "Visualizer Backgrounds",
-                    "Dynamics Background"
+                    "Dynamics Visualizer",
+                    "Dynamics Background",
+                    "Dynamics Grid Line",
+                    "Dynamics Center Line",
+                    "Dynamics Input Line",
+                    "Dynamics Meter Line"
+            ),
+            new Section(
+                    "Tuner (Bitwig 6.1+)",
+                    "Tuner Background",
+                    "Tuner Tick (Dim)",
+                    "Tuner Tick (Bright)",
+                    "Tuner In Tune",
+                    "Tuner Close",
+                    "Tuner Far"
             ),
             new Section(
                     "Deactivated Track & Device Tint",

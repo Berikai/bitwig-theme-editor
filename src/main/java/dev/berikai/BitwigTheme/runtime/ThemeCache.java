@@ -8,6 +8,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -40,6 +41,72 @@ public final class ThemeCache {
 
     public static boolean isGradientDisabled() {
         return disableGradient;
+    }
+
+    public static String patchSkslShader(String themeFilePath, String shaderName, String source) {
+        if (themeFilePath == null || shaderName == null || source == null) {
+            return source;
+        }
+
+        if (shaderName.contains("TunerDisplayShader")) {
+            source = replaceSkslConstHalf3(source, "COL_BG_DARK", getColor(themeFilePath, "Tuner Background"));
+            source = replaceSkslConstHalf3(source, "COL_TICK_DIM", getColor(themeFilePath, "Tuner Tick (Dim)"));
+            source = replaceSkslConstHalf3(source, "COL_TICK_BRIGHT", getColor(themeFilePath, "Tuner Tick (Bright)"));
+            source = replaceSkslConstHalf3(source, "COL_IN_TUNE", getColor(themeFilePath, "Tuner In Tune"));
+            source = replaceSkslConstHalf3(source, "COL_CLOSE", getColor(themeFilePath, "Tuner Close"));
+            source = replaceSkslConstHalf3(source, "COL_FAR", getColor(themeFilePath, "Tuner Far"));
+            return source;
+        }
+
+        if (shaderName.contains("TunerHistoryShader")) {
+            source = replaceSkslConstHalf3(source, "COL_IN_TUNE", getColor(themeFilePath, "Tuner In Tune"));
+            source = replaceSkslConstHalf3(source, "COL_CLOSE", getColor(themeFilePath, "Tuner Close"));
+            source = replaceSkslConstHalf3(source, "COL_FAR", getColor(themeFilePath, "Tuner Far"));
+            return source;
+        }
+
+        return source;
+    }
+
+    private static String replaceSkslConstHalf3(String source, String constName, Integer argb) {
+        if (argb == null) {
+            return source;
+        }
+        String prefix = "const half3 " + constName;
+        int start = source.indexOf(prefix);
+        while (start >= 0) {
+            int afterName = start + prefix.length();
+            if (afterName < source.length()) {
+                char nextChar = source.charAt(afterName);
+                if (nextChar == ' ' || nextChar == '\t' || nextChar == '=') {
+                    int lineEnd = source.indexOf('\n', afterName);
+                    if (lineEnd < 0) {
+                        lineEnd = source.length();
+                    }
+                    int eq = source.indexOf('=', afterName);
+                    if (eq >= 0 && eq < lineEnd) {
+                        int halfIdx = source.indexOf("half3(", eq);
+                        if (halfIdx >= 0 && halfIdx < lineEnd) {
+                            int closeIdx = source.indexOf(')', halfIdx + 6);
+                            if (closeIdx >= 0 && closeIdx < lineEnd) {
+                                return source.substring(0, halfIdx)
+                                        + formatHalf3(argb.intValue())
+                                        + source.substring(closeIdx + 1);
+                            }
+                        }
+                    }
+                }
+            }
+            start = source.indexOf(prefix, start + prefix.length());
+        }
+        return source;
+    }
+
+    private static String formatHalf3(int argb) {
+        float r = ((argb >> 16) & 0xFF) / 255.0f;
+        float g = ((argb >> 8) & 0xFF) / 255.0f;
+        float b = (argb & 0xFF) / 255.0f;
+        return String.format(Locale.ROOT, "half3(%.4f, %.4f, %.4f)", r, g, b);
     }
 
     public static void reset() {

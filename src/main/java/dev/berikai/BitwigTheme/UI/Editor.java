@@ -509,7 +509,6 @@ public class Editor extends JFrame {
         boolean hasEQ = false;
         boolean hasSamplerPiano = false;
         boolean hasSamplerPressed = false;
-        boolean hasDynamicsBg = false;
         boolean hasTimelineGrid = false;
         boolean hasDeactivatedOverlay = false;
         boolean needsSanitization = false;
@@ -567,9 +566,6 @@ public class Editor extends JFrame {
                         if (key.contains("(Pressed)")) {
                             hasSamplerPressed = true;
                         }
-                    }
-                    if (key.equals("Dynamics Background")) {
-                        hasDynamicsBg = true;
                     }
                     if (key.equals("Timeline Primary Grid")) {
                         hasTimelineGrid = true;
@@ -728,19 +724,69 @@ public class Editor extends JFrame {
             } catch (Exception ignored) {}
         }
 
-        // If default.bte was created without Dynamics visualizer background color, append it now
-        if (!hasDynamicsBg) {
+        // If default.bte is missing any Dynamics visualizer colors, append missing keys now
+        String[][] defaultDynamics = new String[][] {
+            {"Dynamics Background", "#333333"},
+            {"Dynamics Grid Line", "#bbbbbb"},
+            {"Dynamics Center Line", "#b0ffad77"},
+            {"Dynamics Input Line", "#ff832a"},
+            {"Dynamics Meter Line", "#25c9ff"}
+        };
+        boolean hasMissingDynamics = false;
+        for (String[] dyn : defaultDynamics) {
+            if (!seenKeys.contains(dyn[0])) {
+                hasMissingDynamics = true;
+                break;
+            }
+        }
+        if (hasMissingDynamics) {
             try (java.io.FileWriter fw = new java.io.FileWriter(themeFile, true);
                  java.io.BufferedWriter bw = new java.io.BufferedWriter(fw)) {
                 bw.newLine();
-                bw.write("// Visualizer Background Colors");
+                bw.write("// Dynamics Visualizer Colors");
                 bw.newLine();
-                bw.write("Dynamics Background: #333333");
+                for (String[] dyn : defaultDynamics) {
+                    if (seenKeys.add(dyn[0])) {
+                        bw.write(dyn[0] + ": " + dyn[1]);
+                        bw.newLine();
+                        ColorPanel item = new ColorPanel(dyn[0], dyn[1]);
+                        item.setComment("");
+                        listModel.addElement(item);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        // If default.bte is missing any Tuner shader colors (Bitwig 6.1+), append missing keys now
+        String[][] defaultTuner = new String[][] {
+            {"Tuner Background", "#1c1c1c"},
+            {"Tuner Tick (Dim)", "#404247"},
+            {"Tuner Tick (Bright)", "#8c8f94"},
+            {"Tuner In Tune", "#26d973"},
+            {"Tuner Close", "#f2bf33"},
+            {"Tuner Far", "#f24d40"}
+        };
+        boolean hasMissingTuner = false;
+        for (String[] tn : defaultTuner) {
+            if (!seenKeys.contains(tn[0])) {
+                hasMissingTuner = true;
+                break;
+            }
+        }
+        if (hasMissingTuner) {
+            try (java.io.FileWriter fw = new java.io.FileWriter(themeFile, true);
+                 java.io.BufferedWriter bw = new java.io.BufferedWriter(fw)) {
                 bw.newLine();
-                if (seenKeys.add("Dynamics Background")) {
-                    ColorPanel item = new ColorPanel("Dynamics Background", "#333333");
-                    item.setComment("");
-                    listModel.addElement(item);
+                bw.write("// Tuner Colors (Bitwig 6.1+)");
+                bw.newLine();
+                for (String[] tn : defaultTuner) {
+                    if (seenKeys.add(tn[0])) {
+                        bw.write(tn[0] + ": " + tn[1]);
+                        bw.newLine();
+                        ColorPanel item = new ColorPanel(tn[0], tn[1]);
+                        item.setComment("");
+                        listModel.addElement(item);
+                    }
                 }
             } catch (Exception ignored) {}
         }

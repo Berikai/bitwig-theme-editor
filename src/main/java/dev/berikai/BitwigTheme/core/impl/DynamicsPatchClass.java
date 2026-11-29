@@ -13,9 +13,21 @@ public class DynamicsPatchClass extends PatchClass {
     // In Bitwig Studio, the Dynamics device upper display has two sections:
     // Left: Transfer function / compressor curve graph (styled with "Display Background")
     // Right: Gain-reduction / history waveform visualizer ("Frozen" cyan text / scrolling gain graph)
-    // The right visualizer draws its background rectangle with a hardcoded dark grey color (0.2f, 0.2f, 0.2f)
+    // The right visualizer draws 5 hardcoded colors in its paint method in consistent order:
+    //   1. Background fill       -> "Dynamics Background"
+    //   2. Grid lines            -> "Dynamics Grid Line"
+    //   3. Center reference line -> "Dynamics Center Line"
+    //   4. Input waveform trace  -> "Dynamics Input Line"
+    //   5. Meter / GR trace line -> "Dynamics Meter Line"
     // We locate the widget classes containing the string "Frozen" (atf & aSI in 6.1.5, aMm & anx in 6.0, Hy & aid in 5.3.13, Fq & amZ in 4.3.10)
-    // and override the background color with a dedicated "Dynamics Background" key!
+    // and hook all 5 color lookups in order.
+    private static final String[] DYNAMICS_KEYS = new String[] {
+            "Dynamics Background",
+            "Dynamics Grid Line",
+            "Dynamics Center Line",
+            "Dynamics Input Line",
+            "Dynamics Meter Line"
+    };
 
     private final List<ClassNode> targetClassNodes = new ArrayList<>();
 
@@ -79,7 +91,9 @@ public class DynamicsPatchClass extends PatchClass {
                 if ((mn.access & Opcodes.ACC_STATIC) != 0) continue;
                 if (!mn.desc.endsWith(")V") || mn.desc.indexOf(';') == -1) continue;
 
-                // Look for the call that returns ColorClass right before setColor(ColorClass)
+                // Collect all calls returning ColorClass right before setColor(ColorClass)
+                // before mutating mn.instructions so indices never shift.
+                List<MethodInsnNode> targets = new ArrayList<>();
                 for (int i = 0; i < mn.instructions.size(); i++) {
                     AbstractInsnNode insn = mn.instructions.get(i);
                     if (insn instanceof MethodInsnNode) {
@@ -99,22 +113,24 @@ public class DynamicsPatchClass extends PatchClass {
                             }
 
                             if (followedBySetColor) {
-                                // Stack has: [..., colorInstance]
-                                // Override color with dedicated "Dynamics Background" key
-                                InsnList hook = new InsnList();
-                                appendColorLookup(hook, colorClassName, getColorMethod, getColorDesc, "Dynamics Background");
-                                mn.instructions.insert(minsn, hook);
-                                patchedCount++;
-                                break; // Only hook the background fill of the widget
+                                targets.add(minsn);
                             }
                         }
                     }
+                }
+
+                int limit = Math.min(targets.size(), DYNAMICS_KEYS.length);
+                for (int idx = 0; idx < limit; idx++) {
+                    InsnList hook = new InsnList();
+                    appendColorLookup(hook, colorClassName, getColorMethod, getColorDesc, DYNAMICS_KEYS[idx]);
+                    mn.instructions.insert(targets.get(idx), hook);
+                    patchedCount++;
                 }
             }
         }
 
         if (patchedCount > 0) {
-            System.out.println(" -> Successfully patched " + patchedCount + " Dynamics history background hooks.");
+            System.out.println(" -> Successfully patched " + patchedCount + " Dynamics history visualizer hooks.");
         }
     }
 }

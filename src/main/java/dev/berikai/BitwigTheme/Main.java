@@ -18,6 +18,7 @@ import dev.berikai.BitwigTheme.core.impl.TimelinePatchClass;
 import dev.berikai.BitwigTheme.core.impl.TitlebarAccentPatchClass;
 import dev.berikai.BitwigTheme.core.impl.SceneHeaderPatchClass;
 import dev.berikai.BitwigTheme.core.impl.DeactivatedPatchClass;
+import dev.berikai.BitwigTheme.core.impl.TunerPatchClass;
 import org.objectweb.asm.tree.FieldNode;
 
 import javax.swing.*;
@@ -229,6 +230,7 @@ public class Main {
         PatchClass titlebarAccentClass = new TitlebarAccentPatchClass(jar.getNodes());
         PatchClass sceneHeaderClass = new SceneHeaderPatchClass(jar.getNodes());
         PatchClass deactivatedClass = new DeactivatedPatchClass(jar.getNodes());
+        PatchClass tunerClass = new TunerPatchClass(jar.getNodes());
 
         // Check if ColorClass already has the field "colorName"
         // This is to prevent double patching
@@ -339,6 +341,10 @@ public class Main {
             deactivatedClass.patch();
         } else {
             System.out.println("WARNING: Skipping Deactivated overlay patch (widget method not identified in this version).");
+        }
+
+        if (tunerClass.getClassNode() != null && tunerClass.getMethodNode() != null) {
+            tunerClass.patch();
         }
 
         // Disable integrity check

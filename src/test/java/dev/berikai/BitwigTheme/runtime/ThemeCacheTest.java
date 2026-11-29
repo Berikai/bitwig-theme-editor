@@ -108,4 +108,58 @@ class ThemeCacheTest {
         long after = unix.getOpenFileDescriptorCount();
         assertTrue(after - before <= 2, "Expected zero FD leak, delta was " + (after - before));
     }
+
+    @Test
+    void patchesTunerDisplayAndHistorySkslShadersFromTheme() throws Exception {
+        Path theme = temp.resolve("theme.bte");
+        String themeContent = ""
+                + "Tuner Background: #ff0000\n"
+                + "Tuner Tick (Dim): #112233\n"
+                + "Tuner Tick (Bright): #445566\n"
+                + "Tuner In Tune: #00ff00\n"
+                + "Tuner Close: #ffff00\n"
+                + "Tuner Far: #0000ff\n";
+        Files.write(theme, themeContent.getBytes(StandardCharsets.UTF_8));
+        String path = theme.toString();
+
+        String displaySrc = ""
+                + "const half3 COL_BG_DARK       = half3(0.11, 0.11, 0.11);\n"
+                + "const half3 COL_TICK_DIM      = half3(0.25, 0.26, 0.28);\n"
+                + "const half3 COL_TICK_BRIGHT   = half3(0.55, 0.56, 0.58);\n"
+                + "const half3 COL_IN_TUNE       = half3(0.15, 0.85, 0.45);\n"
+                + "const half3 COL_CLOSE         = half3(0.95, 0.75, 0.20);\n"
+                + "const half3 COL_FAR           = half3(0.95, 0.30, 0.25);\n";
+        String patchedDisplay = ThemeCache.patchSkslShader(path, "TunerDisplayShader.sksl", displaySrc);
+        assertTrue(patchedDisplay.contains("const half3 COL_BG_DARK       = half3(1.0000, 0.0000, 0.0000);"));
+        assertTrue(patchedDisplay.contains("const half3 COL_TICK_DIM      = half3(0.0667, 0.1333, 0.2000);"));
+        assertTrue(patchedDisplay.contains("const half3 COL_TICK_BRIGHT   = half3(0.2667, 0.3333, 0.4000);"));
+        assertTrue(patchedDisplay.contains("const half3 COL_IN_TUNE       = half3(0.0000, 1.0000, 0.0000);"));
+        assertTrue(patchedDisplay.contains("const half3 COL_CLOSE         = half3(1.0000, 1.0000, 0.0000);"));
+        assertTrue(patchedDisplay.contains("const half3 COL_FAR           = half3(0.0000, 0.0000, 1.0000);"));
+
+        String historySrc = ""
+                + "const half3 COL_IN_TUNE       = half3(0.15, 0.85, 0.45);\n"
+                + "const half3 COL_CLOSE         = half3(0.95, 0.75, 0.20);\n"
+                + "const half3 COL_FAR           = half3(0.95, 0.30, 0.25);\n"
+                + "if (confidence > 0.0)\n"
+                + "   return half4(getTuneColor(absError), confidence) * confidence;\n"
+                + "else\n"
+                + "   return half4(0.,0.,0.,0.);\n";
+        String patchedHistory = ThemeCache.patchSkslShader(path, "TunerHistoryShader.sksl", historySrc);
+        assertTrue(patchedHistory.contains("const half3 COL_IN_TUNE       = half3(0.0000, 1.0000, 0.0000);"));
+        assertTrue(patchedHistory.contains("const half3 COL_CLOSE         = half3(1.0000, 1.0000, 0.0000);"));
+        assertTrue(patchedHistory.contains("const half3 COL_FAR           = half3(0.0000, 0.0000, 1.0000);"));
+        assertTrue(patchedHistory.contains("return half4(getTuneColor(absError), confidence) * confidence;"));
+        assertTrue(patchedHistory.contains("return half4(0.,0.,0.,0.);"));
+
+        // Unrelated shaders and missing keys pass through safely
+        assertEquals(displaySrc, ThemeCache.patchSkslShader(path, "SomeOtherShader.sksl", displaySrc));
+        assertEquals("unknown text", ThemeCache.patchSkslShader(path, "TunerDisplayShader.sksl", "unknown text"));
+
+        Files.write(theme, "".getBytes(StandardCharsets.UTF_8));
+        Files.setLastModifiedTime(theme, FileTime.fromMillis(System.currentTimeMillis() + 5000));
+        ThemeCache.reset();
+        assertEquals(displaySrc, ThemeCache.patchSkslShader(path, "TunerDisplayShader.sksl", displaySrc));
+        assertEquals(historySrc, ThemeCache.patchSkslShader(path, "TunerHistoryShader.sksl", historySrc));
+    }
 }
