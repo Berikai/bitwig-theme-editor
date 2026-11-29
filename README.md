@@ -6,12 +6,12 @@ A theme editor for **Bitwig Studio**, written in Java.
 
 [Latest Download](https://github.com/Berikai/bitwig-theme-editor/releases)
 
-## Requirements
+### Requirements
 
 - Bitwig Studio 4.x, 5.x, or 6.x
 - **Java 8** or later (64-bit)
 
-## Quick Start
+### Quick Start
 
 1. Run `bitwig-theme-editor.jar`
 2. Click **Select bitwig.jar** and choose your Bitwig Studio installation's `bitwig.jar` file
